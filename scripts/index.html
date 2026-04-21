@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Life Graph Engine</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// ================================================================
+// LIFE GRAPH - AI Edge Gallery Skill
+// Transform spoken descriptions into interactive diagrams
+// ================================================================
+
+const MAX_DIAGRAMS = 100;
+let currentPayload = null;
+
+// Initialize Mermaid
+mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    themeVariables: {
+        primaryColor: '#e0f2fe',
+        primaryTextColor: '#0f172a',
+        primaryBorderColor: '#0ea5e9',
+        lineColor: '#38bdf8',
+        secondaryColor: '#fefce8',
+        tertiaryColor: '#f0fdf4',
+        fontFamily: 'system-ui, -apple-system, sans-serif'
+    },
+    flowchart: {
+        useMaxWidth: true,
+        htmlLabels: true,
+        curve: 'basis'
+    },
+    sequence: {
+        useMaxWidth: true
+    },
+    gantt: {
+        useMaxWidth: true
+    }
+});
+
+// ================================================================
+// AI EDGE GALLERY ENTRY POINT
+// ================================================================
+window['ai_edge_gallery_get_result'] = async (data) => {
+    try {
+        const jsonData = JSON.parse(data);
+        currentPayload = jsonData;
+        const action = jsonData.action || 'dashboard';
+
+        switch (action) {
+            case 'create':
+                return await handleCreate(jsonData);
+            case 'save':
+                return handleSave(jsonData);
+            case 'list':
+                return handleList();
+            case 'load':
+                return handleLoad(jsonData);
+            case 'delete':
+                return handleDelete(jsonData);
+            case 'dashboard':
+                return handleDashboard();
+            default:
+                return errorResponse('Unknown action: ' + action);
+        }
+    } catch (e) {
+        console.error('Life Graph error:', e);
+        return errorResponse(e.message);
+    }
+};
+
+// ================================================================
+// CREATE - Generate a new diagram
+// ================================================================
+async function handleCreate(data) {
+    const title = data.title || 'Untitled Diagram';
+    const type = data.type || 'flowchart';
+    const content = data.content || '';
+    const description = data.description || '';
+    const numericData = data.numericData || null;
+
+    // Generate unique ID for this diagram
+    const diagramId = 'lg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+    // Determine which rendering engine
+    const isMermaid = ['flowchart', 'gantt', 'sequence', 'mindmap', 'timeline', 'journey'].includes(type);
+    const isChartJS = ['pie', 'quadrant', 'bar', 'line'].includes(type);
+
+    // Build webview URL parameters
+    const params = new URLSearchParams();
+    params.set('action', 'render');
+    params.set('id', diagramId);
+    params.set('type', type);
+    params.set('title', title);
+    params.set('content', btoa(encodeURIComponent(content)));
+    params.set('desc', btoa(encodeURIComponent(description)));
+    if (numericData) {
+        params.set('data', btoa(encodeURIComponent(JSON.stringify(numericData))));
+    }
+
+    const resultText = `Created "${title}" (${type}), ready to view and edit!`;
+
+    return JSON.stringify({
+        result: resultText,
+        webview: {
+            url: `webview.html?${params.toString()}`,
+            aspectRatio: 1.2
+        }
+    });
+}
+
+// ================================================================
+// SAVE - Persist a diagram to localStorage
+// ================================================================
+function handleSave(data) {
+    const diagrams = loadDiagrams();
+
+    if (diagrams.length >= MAX_DIAGRAMS) {
+        return successResponse('Storage full. Remove old diagrams first with "delete [name]"');
+    }
+
+    const diagram = {
+        id: data.id || 'lg_' + Date.now(),
+        name: data.name || data.title || 'Unnamed',
+        type: data.type || 'flowchart',
+        content: data.content || '',
+        description: data.description || '',
+        created: Date.now(),
+        updated: Date.now()
+    };
+
+    // Remove existing with same name (overwrite)
+    const existingIndex = diagrams.findIndex(d => d.name === diagram.name);
+    if (existingIndex >= 0) {
+        diagrams[existingIndex] = diagram;
+    } else {
+        diagrams.push(diagram);
+    }
+
+    saveDiagrams(diagrams);
+
+    return successResponse(`Saved "${diagram.name}" (${diagram.type}). You have ${diagrams.length} diagram(s).`);
+}
+
+// ================================================================
+// LIST - Show all saved diagrams  
+// ================================================================
+function handleList() {
+    const diagrams = loadDiagrams();
+
+    if (diagrams.length === 0) {
+        return successResponse('No saved diagrams yet. Create one with "draw my schedule" or "visualize my decision"!');
+    }
+
+    const params = new URLSearchParams();
+    params.set('action', 'list');
+
+    const listText = diagrams.map((d, i) => 
+        `${i + 1}. "${d.name}" (${d.type}) - ${new Date(d.created).toLocaleDateString()}`
+    ).join('\n');
+
+    return JSON.stringify({
+        result: `Your diagrams (${diagrams.length}):\n${listText}`,
+        webview: {
+            url: `webview.html?${params.toString()}`,
+            aspectRatio: 1.0
+        }
+    });
+}
+
+// ================================================================
+// LOAD - View a specific saved diagram
+// ================================================================
+function handleLoad(data) {
+    const diagrams = loadDiagrams();
+    const nameOrId = data.name || data.id || '';
+
+    const diagram = diagrams.find(d => 
+        d.id === nameOrId || 
+        d.name.toLowerCase() === nameOrId.toLowerCase() ||
+        d.name.toLowerCase().includes(nameOrId.toLowerCase())
+    );
+
+    if (!diagram) {
+        return errorResponse(`No diagram found matching "${nameOrId}". Say "list my diagrams" to see all.`);
+    }
+
+    const params = new URLSearchParams();
+    params.set('action', 'render');
+    params.set('id', diagram.id);
+    params.set('type', diagram.type);
+    params.set('title', diagram.name);
+    params.set('content', btoa(encodeURIComponent(diagram.content)));
+    params.set('desc', btoa(encodeURIComponent(diagram.description)));
+
+    return JSON.stringify({
+        result: `Loaded "${diagram.name}" (${diagram.type}). Edit and re-save if you make changes!`,
+        webview: {
+            url: `webview.html?${params.toString()}`,
+            aspectRatio: 1.2
+        }
+    });
+}
+
+// ================================================================
+// DELETE - Remove a diagram
+// ================================================================
+function handleDelete(data) {
+    const diagrams = loadDiagrams();
+    const nameOrId = data.name || data.id || '';
+
+    const index = diagrams.findIndex(d => 
+        d.id === nameOrId || 
+        d.name.toLowerCase() === nameOrId.toLowerCase()
+    );
+
+    if (index < 0) {
+        return errorResponse(`No diagram found matching "${nameOrId}".`);
+    }
+
+    const removed = diagrams.splice(index, 1)[0];
+    saveDiagrams(diagrams);
+
+    return successResponse(`Deleted "${removed.name}". ${diagrams.length} diagram(s) remaining.`);
+}
+
+// ================================================================
+// DASHBOARD - Overview with quick stats
+// ================================================================
+function handleDashboard() {
+    const diagrams = loadDiagrams();
+
+    const params = new URLSearchParams();
+    params.set('action', 'dashboard');
+
+    const types = {};
+    diagrams.forEach(d => { types[d.type] = (types[d.type] || 0) + 1; });
+
+    const statsText = diagrams.length === 0 
+        ? 'Create your first diagram! Try: "draw a flowchart for my morning routine"'
+        : `${diagrams.length} diagram(s) saved. Types: ${Object.entries(types).map(([k,v]) => `${k}: ${v}`).join(', ')}`;
+
+    return JSON.stringify({
+        result: `Life Graph Dashboard\n${statsText}`,
+        webview: {
+            url: `webview.html?${params.toString()}`,
+            aspectRatio: 1.0
+        }
+    });
+}
+
+// ================================================================
+// localStorage Helpers
+// ================================================================
+function loadDiagrams() {
+    try {
+        const raw = localStorage.getItem('life_graph_diagrams');
+        return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+        console.error('Failed to load diagrams:', e);
+        return [];
+    }
+}
+
+function saveDiagrams(diagrams) {
+    try {
+        localStorage.setItem('life_graph_diagrams', JSON.stringify(diagrams));
+    } catch (e) {
+        console.error('Failed to save diagrams:', e);
+    }
+}
+
+// ================================================================
+// Response Helpers
+// ================================================================
+function successResponse(text) {
+    return JSON.stringify({ result: text });
+}
+
+function errorResponse(text) {
+    return JSON.stringify({ 
+        result: '❌ ' + text,
+        error: true 
+    });
+}
+</script>
+</head>
+<body>
+<h1>Life Graph Engine</h1>
+<p>JavaScript skill for AI Edge Gallery - create and visualize diagrams</p>
+</body>
+</html>

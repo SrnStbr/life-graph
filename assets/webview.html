@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Life Graph</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-hover: #334155;
+  --primary: #38bdf8;
+  --primary-dim: #0ea5e9;
+  --text: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --accent: #f472b6;
+  --success: #4ade80;
+  --border: #334155;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 16px;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* ====== HEADER ====== */
+.header {
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header .type-badge {
+  font-size: 0.65rem;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--primary-dim);
+  color: var(--bg);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.header .desc {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+
+/* ====== DIAGRAM AREA ====== */
+.diagram-box {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.diagram-box svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ====== Mermaid Override ====== */
+.mermaid-diagram {
+  display: flex;
+  justify-content: center;
+  min-height: 200px;
+}
+
+.mermaid-diagram svg {
+  max-width: 100% !important;
+}
+
+/* ====== CONTROLS ====== */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+}
+
+.btn.primary {
+  background: var(--primary-dim);
+  border-color: var(--primary-dim);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.btn.success {
+  background: rgba(74, 222, 128, 0.2);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* ====== EDITOR ====== */
+.editor-section {
+  margin-top: 16px;
+}
+
+.editor-header {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-family: 'SF Mono', monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 120px;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* ====== DASHBOARD ====== */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+.stat-card .number {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.stat-card .label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+/* ====== LIST ====== */
+.diagram-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list-item {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.list-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+}
+
+.list-item .info {
+  flex: 1;
+}
+
+.list-item .name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.list-item .meta {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.list-item .actions {
+  display: flex;
+  gap: 4px;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  font-size: 1rem;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.icon-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--text);
+}
+
+/* ====== EMPTY STATE ====== */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary);
+}
+
+.empty-state .emoji {
+  font-size: 3rem;
+  margin-bottom: 12px;
+}
+
+.empty-state h2 {
+  font-size: 1.1rem;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  font-size: 0.85rem;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+/* ====== QUADRANT MATRIX ====== */
+.quadrant-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  padding: 40px;
+  overflow: hidden;
+}
+
+.quadrant-label-tl, .quadrant-label-tr, 
+.quadrant-label-bl, .quadrant-label-br {
+  position: absolute;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.quadrant-label-tl { top: 10px; left: 10px; }
+.quadrant-label-tr { top: 10px; right: 10px; }
+.quadrant-label-bl { bottom: 10px; left: 10px; }
+.quadrant-label-br { bottom: 10px; right: 10px; }
+
+.quadrant-line-h, .quadrant-line-v {
+  position: absolute;
+  background: var(--border);
+}
+
+.quadrant-line-h { top: 50%; left: 0; right: 0; height: 1px; }
+.quadrant-line-v { left: 50%; top: 0; bottom: 0; width: 1px; }
+
+.quadrant-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--primary);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.quadrant-dot:hover {
+  transform: translate(-50%, -50%) scale(1.5);
+  background: var(--accent);
+}
+
+/* ====== TOAST ====== */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--success);
+  color: var(--success);
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  z-index: 100;
+  animation: toastUp 0.3s ease-out;
+}
+
+@keyframes toastUp {
+  from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <!-- Content injected by JS -->
+</div>
+
+<script>
+// ================================================================
+// LIFE GRAPH WEBVIEW
+// Interactive diagram renderer for AI Edge Gallery
+// ================================================================
+
+const params = new URLSearchParams(window.location.search);
+const action = params.get('action') || 'dashboard';
+
+// Color palette for chart consistency
+const CHART_COLORS = [
+  '#38bdf8', '#f472b6', '#4ade80', '#fbbf24', 
+  '#a78bfa', '#fb923c', '#2dd4bf', '#f87171',
+  '#60a5fa', '#c084fc', '#a3e635', '#f472b6'
+];
+
+// ================================================================
+// ROUTER
+// ================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  switch (action) {
+    case 'render':
+      renderDiagram();
+      break;
+    case 'list':
+      renderList();
+      break;
+    case 'dashboard':
+      renderDashboard();
+      break;
+    default:
+      renderDashboard();
+  }
+});
+
+// ================================================================
+// RENDER DIAGRAM (from URL params)
+// ================================================================
+function renderDiagram() {
+  const type = decodeURIComponentSafe(params.get('type')) || 'flowchart';
+  const title = decodeURIComponentSafe(params.get('title')) || 'Diagram';
+  const content = decodeURIComponentSafe(atob(params.get('content') || ''));
+  const desc = decodeURIComponentSafe(atob(params.get('desc') || ''));
+  const diagramId = params.get('id') || '';
+  const numericData = parseNumericData();
+
+  const app = document.getElementById('app');
+
+  app.innerHTML = \`
+    \u003cdiv class="header"\u003e
+      \u003ch1\u003e📊 \${escapeHtml(title)} \u003cspan class="type-badge"\u003e\${type}\u003c/span\u003e\u003c/h1\u003e
+      \u003cdiv class="desc"\u003e\${escapeHtml(desc)}\u003c/div\u003e
+    \u003c/div\u003e
+    
+    \u003cdiv class="controls"\u003e
+      \u003cbutton class="btn" onclick="toggleEditor()" id="editBtn"\u003e✏️ Edit\u003c/button\u003e
+      \u003cbutton class="btn primary" onclick="saveDiagram('\${diagramId}', '\${escapeJs(title)}', '\${type}', '\${escapeJs(content)}', '\${escapeJs(desc)}')"\u003e💾 Save\u003c/button\u003e
+      \u003cbutton class="btn" onclick="downloadSVG()"\u003e🖼️ PNG\u003c/button\u003e
+      \u003cbutton class="btn" onclick="copyMermaid()"\u003e📋 Copy Code\u003c/button\u003e
+    \u003c/div\u003e
+    
+    \u003cdiv class="diagram-box" id="diagramBox"\u003e
+\${buildDiagramContainer(type, content, numericData)}
+    \u003c/div\u003e
+    
+    \u003cdiv class="editor-section" id="editorSection" style="display:none"\u003e
+      \u003cdiv class="editor-header"\u003e✏️ Edit Diagram\u003c/div\u003e
+      \u003ctextarea id="mermaidInput" placeholder="Enter Mermaid diagram code..."\u003e\${escapeHtml(content)}\u003c/textarea\u003e
+      \u003cbutton class="btn primary" onclick="updateFromEditor()" style="margin-top:8px"\u003e🔄 Update\u003c/button\u003e
+    \u003c/div\u003e
+  \`;
+
+  // Initialize based on type
+  if (['flowchart', 'gantt', 'sequence', 'mindmap', 'timeline', 'journey'].includes(type)) {
+    mermaid.run({ querySelector: '.mermaid' });
+  } else if (['pie', 'bar', 'line'].includes(type)) {
+    initChartJS(type, numericData);
+  } else if (type === 'quadrant') {
+    initQuadrant(numericData);
+  }
+}
+
+function buildDiagramContainer(type, content, numericData) {
+  if (['flowchart', 'gantt', 'sequence', 'mindmap', 'timeline', 'journey'].includes(type)) {
+    return \`\u003cdiv class="mermaid-diagram"\u003e\u003cpre class="mermaid"\u003e\${escapeHtml(content)}\u003c/pre\u003e\u003c/div\u003e\`;
+  }
+  if (['pie', 'bar', 'line'].includes(type)) {
+    return \`\u003ccanvas id="chartCanvas"\u003e\u003c/canvas\u003e\`;
+  }
+  if (type === 'quadrant') {
+    return buildQuadrantHTML(numericData);
+  }
+  return \`\u003cdiv class="empty-state"\u003eDiagram type "\${type}" not yet supported\u003c/div\u003e\`;
+}
+
+function buildQuadrantHTML(data) {
+  if (!data || !data.points) return '\u003cdiv class="empty-state"\u003eProvide quadrant data as {points: [{x,y,label}]}\u003c/div\u003e';
+  
+  const labels = data.labels || {tl:'High Impact / Low Effort', tr:'High Impact / High Effort', 
+                                  bl:'Low Impact / Low Effort', br:'Low Impact / High Effort'};
+  
+  const dots = data.points.map(p => 
+    \`\u003cdiv class="quadrant-dot" style="left:\${p.x}%;top:\${100-p.y}%;background:\${CHART_COLORS[data.points.indexOf(p) % CHART_COLORS.length]}" title="\${p.label}"\u003e\u003c/div\u003e\`
+  ).join('');
+  
+  return \`
+    \u003cdiv class="quadrant-container"\u003e
+      \u003cdiv class="quadrant-label-tl"\u003e\${labels.tl}\u003c/div\u003e
+      \u003cdiv class="quadrant-label-tr"\u003e\${labels.tr}\u003c/div\u003e
+      \u003cdiv class="quadrant-label-bl"\u003e\${labels.bl}\u003c/div\u003e
+      \u003cdiv class="quadrant-label-br"\u003e\${labels.br}\u003c/div\u003e
+      \u003cdiv class="quadrant-line-h"\u003e\u003c/div\u003e
+      \u003cdiv class="quadrant-line-v"\u003e\u003c/div\u003e
+      \u003cdiv class="quadrant-dots"\u003e\${dots}\u003c/div\u003e
+    \u003c/div\u003e
+  \`;
+}
+
+function initQuadrant(data) {
+  // Already rendered in HTML, could add interactivity here
+  document.querySelectorAll('.quadrant-dot').forEach(dot => {
+    dot.addEventListener('click', () => {
+      showToast(dot.title);
+    });
+  });
+}
+
+function initChartJS(type, data) {
+  const canvas = document.getElementById('chartCanvas');
+  if (!canvas || !data) return;
+  
+  const ctx = canvas.getContext('2d');
+  
+  const config = buildChartConfig(type, data);
+  if (config) {
+    new Chart(ctx, config);
+  }
+}
+
+function buildChartConfig(type, data) {
+  if (!data.labels || !data.values) return null;
+  
+  const backgroundColors = CHART_COLORS.slice(0, data.values.length);
+  
+  if (type === 'pie') {
+    return {
+      type: 'doughnut',
+      data: {
+        labels: data.labels,
+        datasets: [{
+          data: data.values,
+          backgroundColor: backgroundColors,
+          borderWidth: 2,
+          borderColor: '#1e293b',
+          hoverOffset: 10
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#94a3b8', padding: 16, font: { size: 12 } }
+          },
+          tooltip: {
+            backgroundColor: '#1e293b',
+            titleColor: '#f1f5f9',
+            bodyColor: '#f1f5f9',
+            borderColor: '#334155',
+            borderWidth: 1
+          }
+        }
+      }
+    };
+  }
+  
+  if (type === 'bar' || type === 'line') {
+    return {
+      type: type,
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: data.title || 'Values',
+          data: data.values,
+          backgroundColor: type === 'bar' ? backgroundColors : 'transparent',
+          borderColor: backgroundColors[0],
+          borderWidth: type === 'line' ? 3 : 0,
+          fill: type === 'line',
+          tension: 0.4,
+          pointBackgroundColor: backgroundColors[0],
+          pointBorderColor: '#0f172a',
+          pointBorderWidth: 2,
+          pointRadius: 5
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1e293b',
+            titleColor: '#f1f5f9',
+            bodyColor: '#f1f5f9',
+            borderColor: '#334155',
+            borderWidth: 1
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: '#334155' },
+            ticks: { color: '#94a3b8' }
+          },
+          y: {
+            grid: { color: '#334155' },
+            ticks: { color: '#94a3b8' }
+          }
+        }
+      }
+    };
+  }
+  
+  return null;
+}
+
+// ================================================================
+// RENDER LIST
+// ================================================================
+function renderList() {
+  const diagrams = loadDiagrams();
+  const app = document.getElementById('app');
+  
+  if (diagrams.length === 0) {
+    app.innerHTML = \`
+      \u003cdiv class="header"\u003e\u003ch1\u003e📁 Your Diagrams\u003c/h1\u003e\u003c/div\u003e
+      \u003cdiv class="empty-state"\u003e
+        \u003cdiv class="emoji"\u003e🗂️\u003c/div\u003e
+        \u003ch2\u003eNo diagrams yet\u003c/h2\u003e
+        \u003cp\u003eCreated diagrams will appear here. Try "draw my decision tree" or "schedule my week"!\u003c/p\u003e
+      \u003c/div\u003e
+    \`;
+    return;
+  }
+  
+  const listItems = diagrams.map(d => \`
+    \u003cdiv class="list-item" onclick="loadDiagram('${d.id}')"\u003e
+      \u003cdiv class="info"\u003e
+        \u003cdiv class="name"\u003e${escapeHtml(d.name)}\u003c/div\u003e
+        \u003cdiv class="meta"\u003e${d.type} \u00b7 ${new Date(d.created).toLocaleDateString()}\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="actions"\u003e
+        \u003cbutton class="icon-btn" onclick="event.stopPropagation(); deleteDiagram('${d.id}', '${escapeJs(d.name)}')" title="Delete"\u003e\u003cspan\u003e\u003c/span\u003e\u003c/button\u003e
+      \u003c/div\u003e
+    \u003c/div\u003e
+  \`).join('');
+  
+  app.innerHTML = \`
+    \u003cdiv class="header"\u003e\u003ch1\u003e📁 Your Diagrams (\${diagrams.length})\u003c/h1\u003e\u003c/div\u003e
+    \u003cdiv class="diagram-list"\u003e\${listItems}\u003c/div\u003e
+  \`;
+}
+
+// ================================================================
+// RENDER DASHBOARD
+// ================================================================
+function renderDashboard() {
+  const diagrams = loadDiagrams();
+  const app = document.getElementById('app');
+  
+  const typeBreakdown = {};
+  diagrams.forEach(d => { typeBreakdown[d.type] = (typeBreakdown[d.type] || 0) + 1; });
+  
+  const typeCharts = Object.entries(typeBreakdown).slice(0, 4).map(([type, count]) => \`
+    \u003cdiv class="stat-card"\u003e
+      \u003cdiv class="number"\u003e\${count}\u003c/div\u003e
+      \u003cdiv class="label"\u003e\${type} diagrams\u003c/div\u003e
+    \u003c/div\u003e
+  \`).join('');
+  
+  app.innerHTML = \`
+    \u003cdiv class="header"\u003e\n      \u003ch1\u003e🧠 Life Graph Dashboard\u003c/h1\u003e
+      \u003cdiv class="desc"\u003eTransform thoughts into diagrams - completely offline\u003c/div\u003e
+    \u003c/div\u003e
+    
+    \u003cdiv class="dashboard-grid"\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e\${diagrams.length}\u003c/div\u003e
+        \u003cdiv class="label"\u003eTotal Diagrams\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e\${Object.keys(typeBreakdown).length}\u003c/div\u003e
+        \u003cdiv class="label"\u003eDiagram Types\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e\${diagrams.length > 0 ? new Date(diagrams[diagrams.length-1].created).toLocaleDateString() : '-'}\u003c/div\u003e
+        \u003cdiv class="label"\u003eLast Created\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e100%\u003c/div\u003e
+        \u003cdiv class="label"\u003eOffline\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e10\u003c/div\u003e
+        \u003cdiv class="label"\u003eDiagram Types\u003c/div\u003e
+      \u003c/div\u003e
+      \u003cdiv class="stat-card"\u003e
+        \u003cdiv class="number"\u003e∞\u003c/div\u003e
+        \u003cdiv class="label"\u003ePossibilities\u003c/div\u003e
+      \u003c/div\u003e
+    \u003c/div\u003e
+    
+    \u003cdiv class="controls"\u003e
+      \u003cbutton class="btn primary" onclick="showQuickStart()"\u003e🎯 Try an Example\u003c/button\u003e
+      \u003cbutton class="btn" onclick="showList()"\u003e📁 My Diagrams\u003c/button\u003e
+    \u003c/div\u003e
+  \`;
+}
+
+// ================================================================
+// INTERACTIONS
+// ================================================================
+function toggleEditor() {
+  const editor = document.getElementById('editorSection');
+  editor.style.display = editor.style.display === 'none' ? 'block' : 'none';
+}
+
+function updateFromEditor() {
+  const code = document.getElementById('mermaidInput').value;
+  const diagramEl = document.querySelector('.mermaid');
+  if (diagramEl) {
+    diagramEl.textContent = code;
+    mermaid.init(undefined, diagramEl);
+    showToast('Diagram updated! Save to keep changes.');
+  }
+}
+
+function saveDiagram(id, name, type, content, desc) {
+  const diagrams = loadDiagrams();
+  
+  const diagram = {
+    id: id,
+    name: name,
+    type: type,
+    content: content,
+    description: desc,
+    created: Date.now(),
+    updated: Date.now()
+  };
+  
+  const existingIndex = diagrams.findIndex(d => d.id === id);
+  if (existingIndex >= 0) {
+    diagrams[existingIndex] = diagram;
+  } else {
+    diagrams.push(diagram);
+  }
+  
+  saveDiagrams(diagrams);
+  showToast(`Saved "${name}"!`);
+}
+
+function loadDiagram(id) {
+  // Navigation handled by skill calling back into JS with new payload
+  // This would require a full page reload or messaging system
+}
+
+function deleteDiagram(id, name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  const diagrams = loadDiagrams();
+  const filtered = diagrams.filter(d => d.id !== id);
+  saveDiagrams(filtered);
+  renderList();
+  showToast(`Deleted "${name}"`);
+}
+
+function downloadSVG() {
+  const svg = document.querySelector('.mermaid-diagram svg, #diagramBox svg');
+  if (!svg) {
+    showToast('Nothing to export');
+    return;
+  }
+  
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+  const svgData = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  
+  img.onload = () => {
+    canvas.width = img.width * 2;
+    canvas.height = img.height * 2;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    
+    const link = document.createElement('a');
+    link.download = 'life-graph.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast('PNG downloaded!');
+  };
+  img.src = url;
+}
+
+function copyMermaid() {
+  const code = document.getElementById('mermaidInput');
+  if (code) {
+    code.select();
+    document.execCommand('copy');
+    showToast('Mermaid code copied!');
+  }
+}
+
+function showToast(msg) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  
+  setTimeout(() => toast.remove(), 2500);
+}
+
+function showQuickStart() {
+  showToast('Say: "draw my morning routine" or "schedule my week"');
+}
+
+function showList() {
+  renderList();
+}
+
+// ================================================================
+// HELPERS
+// ================================================================
+function decodeURIComponentSafe(str) {
+  try {
+    return decodeURIComponent(str || '');
+  } catch {
+    return str || '';
+  }
+}
+
+function parseNumericData() {
+  try {
+    const raw = params.get('data');
+    if (!raw) return null;
+    return JSON.parse(decodeURIComponentSafe(atob(raw)));
+  } catch {
+    return null;
+  }
+}
+
+function loadDiagrams() {
+  try {
+    return JSON.parse(localStorage.getItem('life_graph_diagrams') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveDiagrams(diagrams) {
+  localStorage.setItem('life_graph_diagrams', JSON.stringify(diagrams));
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function escapeJs(text) {
+  return text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
+}
+</script>
+</body>
+</html>
